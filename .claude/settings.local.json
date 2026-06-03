@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "WebFetch(domain:github.com)",
+      "WebSearch",
+      "WebFetch(domain:pixijs.io)",
+      "WebFetch(domain:pixijs.download)",
+      "WebFetch(domain:pixijs.com)",
+      "WebFetch(domain:raw.githubusercontent.com)"
+    ]
+  }
+}

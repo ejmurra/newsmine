@@ -1,0 +1,29 @@
+[package]
+name = "newsmine-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure simulation core for NewsMine. No platform/render/wasm code."
+
+[lib]
+crate-type = ["rlib"]
+
+[features]
+# Enable Rayon-based parallel sim. Requires SharedArrayBuffer + atomics for
+# WASM targets; harmless to compile on WASM but will execute single-threaded.
+parallel = ["dep:rayon"]
+
+[dependencies]
+hecs = { workspace = true }
+glam = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+rayon = { workspace = true, optional = true }
+
+[dev-dependencies]
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[[bench]]
+name = "sim"
+harness = false
