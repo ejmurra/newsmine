@@ -35,7 +35,7 @@ export interface DevConsole {
 
 export function createConsole(host: HTMLElement, perf: PerfSampler): DevConsole {
   let isOpen = false;
-  let statsVisible = false;
+  let statsVisible = localStorage.getItem("newsmine-stats") === "1";
 
   // ── Stats panel (top-right, always in DOM, hidden until `stats` is run) ──
 
@@ -143,6 +143,9 @@ export function createConsole(host: HTMLElement, perf: PerfSampler): DevConsole 
     }
   };
 
+  // Apply persisted stats state immediately (before any command runs).
+  statsPanel.style.display = statsVisible ? "block" : "none";
+
   // ── Built-in commands ──
 
   register("help", () => `commands: ${[...commands.keys()].sort().join("  ")}`);
@@ -152,6 +155,7 @@ export function createConsole(host: HTMLElement, perf: PerfSampler): DevConsole 
   register("stats", () => {
     statsVisible = !statsVisible;
     statsPanel.style.display = statsVisible ? "block" : "none";
+    localStorage.setItem("newsmine-stats", statsVisible ? "1" : "0");
     return statsVisible ? "stats on" : "stats off";
   });
 

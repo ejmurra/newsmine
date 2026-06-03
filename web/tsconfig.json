@@ -21,9 +21,10 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
-      "@wasm/*": ["wasm/*"]
+      "@wasm/*": ["wasm/*"],
+      "@wasm-seq/*": ["wasm-seq/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "wasm/**/*.d.ts"],
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "wasm/**/*.d.ts", "wasm-seq/**/*.d.ts"],
   "exclude": ["node_modules", "dist"]
 }

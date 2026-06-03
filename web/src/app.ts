@@ -20,6 +20,7 @@ import { createInputController } from "./input/controller";
 import { createWorldRenderer } from "./render/world";
 import { createMenu } from "./ui/menu";
 import { createConsole, type FrameTimings } from "./ui/console";
+import { createBuildBadge } from "./ui/build-badge";
 
 interface AppHosts {
   appHost: HTMLElement;
@@ -29,6 +30,11 @@ interface AppHosts {
 export async function startApp({ appHost, uiHost }: AppHosts): Promise<void> {
   const perf = new PerfSampler();
   const sim = await createWasmBridge({ seed: 1n });
+
+  const savedScenario = localStorage.getItem("newsmine-scenario");
+  if (savedScenario) {
+    try { sim.loadScenario(savedScenario); } catch { /* unknown id, ignore */ }
+  }
 
   const pixi = await createPixiApp(appHost);
   await loadAssets(pixi);
@@ -44,6 +50,7 @@ export async function startApp({ appHost, uiHost }: AppHosts): Promise<void> {
 
   const menu = createMenu(uiHost, sim);
   const devConsole = createConsole(uiHost, perf);
+  createBuildBadge(uiHost, sim.buildInfo);
 
   devConsole.register("scenario", (args) => {
     if (!args[0]) {

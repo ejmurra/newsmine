@@ -1,12 +1,22 @@
 // Single typed wrapper around the wasm-pack output. Everything else imports
 // `Sim` from here — never the raw `@wasm/...` path.
+//
+// Build variant is selected via localStorage('newsmine-build') and survives
+// page refreshes. Vite bundles both wasm/newsmine_wasm and wasm-seq/newsmine_wasm
+// as separate lazy chunks; only the active variant is loaded at runtime.
 
-import init, { NewsMine } from "@wasm/newsmine_wasm";
 import type { InputIntent, FrameSnapshot, BeltView, BuildingView, ScenarioInfo } from "./types";
+
+export interface BuildInfo {
+  variant: "parallel" | "sequential";
+  /** Threads passed to initThreadPool; 0 for sequential builds. */
+  threads: number;
+}
 
 export interface SnapshotTimings { hotMs: number; coldMs: number }
 
 export interface Sim {
+  buildInfo: BuildInfo;
   tick(dtSeconds: number): void;
   applyInput(intent: InputIntent): void;
   /**
@@ -42,9 +52,38 @@ interface BridgeOpts {
   seed: bigint;
 }
 
+const STORAGE_KEY = "newsmine-build";
+
+export function getStoredVariant(): "parallel" | "sequential" {
+  return (localStorage.getItem(STORAGE_KEY) as "parallel" | "sequential") ?? "parallel";
+}
+
+/** Store choice and reload. Call from the build-switcher UI. */
+export function switchBuild(v: "parallel" | "sequential"): void {
+  localStorage.setItem(STORAGE_KEY, v);
+  location.reload();
+}
+
 export async function createWasmBridge(opts: BridgeOpts): Promise<Sim> {
-  const wasmOut = await init();
-  const game = new NewsMine(opts.seed);
+  const variant = getStoredVariant();
+
+  // Dynamic import so Vite bundles both as separate lazy chunks and only the
+  // active variant is fetched at runtime.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const wasmMod: any = variant === "parallel"
+    ? await import("@wasm/newsmine_wasm")
+    : await import("@wasm-seq/newsmine_wasm");
+
+  const wasmOut = await wasmMod.default();
+
+  let threads = 0;
+  if (typeof wasmMod.initThreadPool === "function") {
+    threads = Math.min(navigator.hardwareConcurrency ?? 4, 8);
+    await wasmMod.initThreadPool(threads);
+  }
+
+  const buildInfo: BuildInfo = { variant, threads };
+  const game = new wasmMod.NewsMine(opts.seed);
 
   // Cache the cold (belt layout) snapshot. Only rebuilds when grid_version
   // changes — i.e. on scenario load or tile placement, not on every tick.
@@ -52,6 +91,8 @@ export async function createWasmBridge(opts: BridgeOpts): Promise<Sim> {
   let lastColdVersion = -1;
 
   return {
+    buildInfo,
+
     tick: (dt) => game.tick(dt),
     applyInput: (intent) => game.applyInput(intent as unknown as object),
 
@@ -74,7 +115,8 @@ export async function createWasmBridge(opts: BridgeOpts): Promise<Sim> {
     },
 
     loadScenario(id) {
-      lastColdVersion = -1; // Rust already bumps grid_version; this is belt-and-suspenders
+      localStorage.setItem("newsmine-scenario", id);
+      lastColdVersion = -1;
       game.loadScenario(id);
     },
 

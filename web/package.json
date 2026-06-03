@@ -6,7 +6,10 @@
   "scripts": {
     "wasm:build": "wasm-pack build ../crates/newsmine-wasm --target web --out-dir ../../web/wasm",
     "wasm:build:release": "wasm-pack build ../crates/newsmine-wasm --release --target web --out-dir ../../web/wasm",
-    "dev": "npm run wasm:build && vite",
+    "wasm:build:sequential": "wasm-pack build ../crates/newsmine-wasm --target web --out-dir ../../web/wasm-seq",
+    "wasm:build:parallel": "RUSTUP_TOOLCHAIN=nightly RUSTFLAGS='-C target-feature=+atomics,+bulk-memory,+mutable-globals' wasm-pack build ../crates/newsmine-wasm --target web --out-dir ../../web/wasm -- --features parallel -Z build-std=std,panic_abort",
+    "wasm:build:all": "npm run wasm:build:sequential && npm run wasm:build:parallel",
+    "dev": "npm run wasm:build:all && vite",
     "build": "npm run wasm:build:release && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"

@@ -9,6 +9,7 @@ export default defineConfig({
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
       "@wasm": fileURLToPath(new URL("./wasm", import.meta.url)),
+      "@wasm-seq": fileURLToPath(new URL("./wasm-seq", import.meta.url)),
     },
   },
   server: {
@@ -16,6 +17,13 @@ export default defineConfig({
     fs: {
       // wasm-pack output lives at ./wasm — let Vite read it.
       allow: ["."],
+    },
+    // Required for SharedArrayBuffer (wasm-bindgen-rayon thread pool).
+    // Without these headers the browser blocks SharedArrayBuffer and
+    // Rayon worker threads cannot be spawned.
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
     },
   },
   build: {

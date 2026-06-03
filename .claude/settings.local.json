@@ -2,12 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(npm run *)",
-      "WebFetch(domain:github.com)",
       "WebSearch",
-      "WebFetch(domain:pixijs.io)",
-      "WebFetch(domain:pixijs.download)",
-      "WebFetch(domain:pixijs.com)",
-      "WebFetch(domain:raw.githubusercontent.com)"
+      "Bash(claude plugin *)",
+      "Bash(/Users/elimurray/.claude/plugins/cache/nytimes-claude-code-marketplace/nyt-plugins/1.0.0/scripts/marketplace-auto-update.sh enable *)"
     ]
   }
 }

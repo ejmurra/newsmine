@@ -9,6 +9,12 @@
 use newsmine_core::{ColdSnapshot, Game, HotSnapshot, InputIntent};
 use wasm_bindgen::prelude::*;
 
+// Re-export the Rayon thread-pool initialiser. JS calls this once at startup:
+//   await init_thread_pool(navigator.hardwareConcurrency)
+// Only present in parallel builds; non-parallel builds omit this export.
+#[cfg(feature = "parallel")]
+pub use wasm_bindgen_rayon::init_thread_pool;
+
 #[wasm_bindgen(start)]
 pub fn _start() {
     console_error_panic_hook::set_once();
