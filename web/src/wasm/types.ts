@@ -13,7 +13,11 @@ export type BuildingKind =
   | "Editor"
   | "Newsroom"
   | "Newsstand"
-  | "WebCms";
+  | "WebCms"
+  | "UndergroundIn"
+  | "UndergroundOut"
+  | "Splitter"
+  | "Merger";
 
 export type IVec2 = { x: number; y: number };
 
@@ -33,16 +37,20 @@ export interface BuildingView {
 }
 
 export const BuildingKind = {
-  TipLine:      0,
-  PrWire:       1,
-  Stringer:     2,
-  FoiaOffice:   3,
-  Photographer: 4,
-  FactChecker:  5,
-  Editor:       6,
-  Newsroom:     7,
-  Newsstand:    8,
-  WebCms:       9,
+  TipLine:        0,
+  PrWire:         1,
+  Stringer:       2,
+  FoiaOffice:     3,
+  Photographer:   4,
+  FactChecker:    5,
+  Editor:         6,
+  Newsroom:       7,
+  Newsstand:      8,
+  WebCms:         9,
+  UndergroundIn:  10,
+  UndergroundOut: 11,
+  Splitter:       12,
+  Merger:         13,
 } as const;
 
 // Keyed in the renderer by (tile_x, tile_y) — no entity id needed.

@@ -87,6 +87,9 @@ export function createMenu(host: HTMLElement, sim: Sim): Menu {
   const scenarioList = el("div", {
     display: "none",
     padding: "2px 0 4px 0",
+    maxHeight: "calc(100vh - 120px)",
+    overflowY: "auto",
+    overflowX: "hidden",
   });
   panel.appendChild(scenarioList);
 

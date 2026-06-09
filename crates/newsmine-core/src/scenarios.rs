@@ -4,7 +4,7 @@
 use glam::IVec2;
 use serde::{Deserialize, Serialize};
 
-use crate::components::{Belt, BuildingKind, BuildingState, Direction, ItemKind, SlotCell};
+use crate::components::{Belt, BuildingKind, BuildingState, Direction, ItemKind, MAX_UNDERGROUND_DISTANCE, SlotCell, SLOTS_PER_BELT};
 use crate::grid::TileGrid;
 
 // ---------------------------------------------------------------------------
@@ -64,6 +64,16 @@ pub const ALL: &[ScenarioInfo] = &[
         name: "Monster",
         description: "200-pass × 500-wide tiered serpentine (~100,200 tiles, ~200,400 items) — new ceiling probe.",
     },
+    ScenarioInfo {
+        id: "crossing",
+        name: "Crossing",
+        description: "Two belt lines cross each other using underground belts. Items on the horizontal line pass over; items on the vertical line go underground.",
+    },
+    ScenarioInfo {
+        id: "split_merge",
+        name: "Split & Merge",
+        description: "Splitter routes one TipLine to two Newsstands (alternating). Merger combines two TipLines into one Newsstand.",
+    },
 ];
 
 /// Populate `grid` for the named scenario. Returns `Err` if `id` is unknown.
@@ -78,6 +88,8 @@ pub fn load(grid: &mut TileGrid, id: &str) -> Result<(), String> {
         "stress"        => { stress(grid);        Ok(()) }
         "titan"         => { titan(grid);         Ok(()) }
         "monster"       => { monster(grid);       Ok(()) }
+        "crossing"      => { crossing(grid);      Ok(()) }
+        "split_merge"   => { split_merge(grid);   Ok(()) }
         _ => Err(format!("unknown scenario: {id}")),
     }
 }
@@ -476,4 +488,150 @@ fn monster(grid: &mut TileGrid) {
     }
 
     grid.init_item_prev_positions();
+}
+
+/// Two belt lines crossing via underground belts.
+///
+/// Layout (tile coords):
+///
+///   Horizontal line (East, y=5):
+///     TipLine(1,5) → belt(2..9,5) → Newsstand(10,5)
+///
+///   Vertical line (South, x=6):
+///     TipLine(6,1) → belt(6,2..3) → UndergroundIn(6,4)
+///     [underground passes under belt(6,5) — part of horizontal line]
+///     UndergroundOut(6,6) → belt(6,7) → Newsstand(6,8)
+///
+/// Items on the East line cross over the underground tunnel at (6,5).
+/// Items on the South line disappear at (6,4) and re-emerge at (6,6).
+fn crossing(grid: &mut TileGrid) {
+    // ── Horizontal East line ─────────────────────────────────────────────────
+    grid.place_building(IVec2::new(1, 5), BuildingState::new(BuildingKind::TipLine, Direction::East));
+    for x in 2..=9 {
+        let mut belt = Belt::new(1, Direction::East);
+        if x == 3 || x == 7 {
+            belt.slots[2] = SlotCell { kind: ItemKind::Tip as u8, cred: 80 };
+        }
+        grid.place_belt(IVec2::new(x, 5), belt);
+    }
+    grid.place_building(IVec2::new(10, 5), BuildingState::new(BuildingKind::Newsstand, Direction::East));
+
+    // ── Vertical South line ───────────────────────────────────────────────────
+    grid.place_building(IVec2::new(6, 1), BuildingState::new(BuildingKind::TipLine, Direction::South));
+    for y in 2..=3 {
+        let mut belt = Belt::new(1, Direction::South);
+        if y == 2 {
+            belt.slots[2] = SlotCell { kind: ItemKind::PressRelease as u8, cred: 75 };
+        }
+        grid.place_belt(IVec2::new(6, y), belt);
+    }
+    // Underground entrance — dips under the East belt at (6,5)
+    grid.place_building(IVec2::new(6, 4), BuildingState::underground(BuildingKind::UndergroundIn,  Direction::South, 1));
+    // (6,5) is the East belt from the horizontal line — no South tile here
+    // Underground exit
+    grid.place_building(IVec2::new(6, 6), BuildingState::underground(BuildingKind::UndergroundOut, Direction::South, 1));
+    grid.place_belt(IVec2::new(6, 7), Belt::new(1, Direction::South));
+    grid.place_building(IVec2::new(6, 8), BuildingState::new(BuildingKind::Newsstand, Direction::South));
+
+    finalize_underground_pairs(grid);
+    grid.init_item_prev_positions();
+}
+
+/// Demonstrates splitter (1→2) and merger (2→1).
+///
+/// Splitter demo (y=3):
+///   TipLine(2,3)E → belts(3..5,3)E → Splitter(6,3)E
+///     → forward: belts(7..9,3)E → Newsstand(10,3)E
+///     → side (North, turn_left of East): belts(6,2)(6,1)N → Newsstand(6,0)N
+///
+/// Merger demo (y=8):
+///   TipLine(2,8)E  → belts(3..7,8)E  → Merger(8,8)E (behind input)
+///   TipLine(8,12)N → belts(8,11)(8,10)(8,9)N → Merger(8,8)E (side/turn_right input)
+///   → belts(9..11,8)E → Newsstand(12,8)E
+fn split_merge(grid: &mut TileGrid) {
+    // ── Splitter demo ────────────────────────────────────────────────────────
+    grid.place_building(IVec2::new(2, 3), BuildingState::new(BuildingKind::TipLine, Direction::East));
+    for x in 3..=5 {
+        let mut belt = Belt::new(1, Direction::East);
+        if x == 4 { belt.slots[2] = SlotCell { kind: ItemKind::Tip as u8, cred: 80 }; }
+        grid.place_belt(IVec2::new(x, 3), belt);
+    }
+    grid.place_building(IVec2::new(6, 3), BuildingState::new(BuildingKind::Splitter, Direction::East));
+
+    // Forward (East) output arm
+    for x in 7..=9 {
+        grid.place_belt(IVec2::new(x, 3), Belt::new(1, Direction::East));
+    }
+    grid.place_building(IVec2::new(10, 3), BuildingState::new(BuildingKind::Newsstand, Direction::East));
+
+    // Side (North) output arm — turn_left of East = North
+    // Splitter side_tile = (6,3) + North.to_tile_delta() = (6,2)
+    for y in (1..=2).rev() {
+        let mut belt = Belt::new(1, Direction::North);
+        if y == 2 { belt.slots[2] = SlotCell { kind: ItemKind::PressRelease as u8, cred: 75 }; }
+        grid.place_belt(IVec2::new(6, y), belt);
+    }
+    // Newsstand(6,0) North: in_tile = (6,0) + South.to_tile_delta() = (6,1). ✓
+    grid.place_building(IVec2::new(6, 0), BuildingState::new(BuildingKind::Newsstand, Direction::North));
+
+    // ── Merger demo ──────────────────────────────────────────────────────────
+    // Behind input: TipLine → belts → Merger
+    grid.place_building(IVec2::new(2, 8), BuildingState::new(BuildingKind::TipLine, Direction::East));
+    for x in 3..=7 {
+        let mut belt = Belt::new(1, Direction::East);
+        if x == 5 { belt.slots[2] = SlotCell { kind: ItemKind::Tip as u8, cred: 80 }; }
+        grid.place_belt(IVec2::new(x, 8), belt);
+    }
+
+    // Merger(8,8) East:
+    //   behind in_tile  = (7,8)  — East belt feeds this
+    //   side   side_tile = (8,9)  — turn_right(East)=South → (8,8)+(0,1) = (8,9)
+    //   output out_tile  = (9,8)
+    grid.place_building(IVec2::new(8, 8), BuildingState::new(BuildingKind::Merger, Direction::East));
+
+    // Side input (North-facing belts flowing up from below)
+    // TipLine(8,12)N feeds (8,11)(8,10)(8,9) North. Merger pulls from (8,9) slot 3.
+    for y in (9..=11).rev() {
+        let mut belt = Belt::new(1, Direction::North);
+        if y == 10 { belt.slots[2] = SlotCell { kind: ItemKind::Quote as u8, cred: 70 }; }
+        grid.place_belt(IVec2::new(8, y), belt);
+    }
+    grid.place_building(IVec2::new(8, 12), BuildingState::new(BuildingKind::TipLine, Direction::North));
+
+    // Output arm (East)
+    for x in 9..=11 {
+        grid.place_belt(IVec2::new(x, 8), Belt::new(1, Direction::East));
+    }
+    grid.place_building(IVec2::new(12, 8), BuildingState::new(BuildingKind::Newsstand, Direction::East));
+
+    grid.init_item_prev_positions();
+}
+
+/// After all underground In/Out tiles are placed, scan for pairs and set
+/// pipe_len = distance × SLOTS_PER_BELT on each UndergroundIn.
+/// Must be called before the first tick; pipe_len=0 leaves the building inert.
+fn finalize_underground_pairs(grid: &mut TileGrid) {
+    let positions = grid.building_tile_positions();
+    for pos in positions {
+        let dir = {
+            let Some(b) = grid.get_building(pos) else { continue };
+            if b.kind != BuildingKind::UndergroundIn { continue }
+            b.direction
+        };
+        let delta = dir.to_tile_delta();
+        for i in 1..=MAX_UNDERGROUND_DISTANCE {
+            let candidate = pos + delta * i;
+            let Some(b) = grid.get_building(candidate) else { continue };
+            if b.kind == BuildingKind::UndergroundOut && b.direction == dir {
+                let pipe_len = (i as usize * SLOTS_PER_BELT) as u8;
+                if let Some(b) = grid.get_building_mut(pos) {
+                    b.pipe_len = pipe_len;
+                }
+                break;
+            }
+            if b.kind == BuildingKind::UndergroundIn && b.direction == dir {
+                break; // another entrance intercepts — no valid pair
+            }
+        }
+    }
 }

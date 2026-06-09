@@ -16,6 +16,7 @@ import {
   Graphics,
   GpuProgram,
   Mesh,
+  Rectangle,
   Shader,
   Sprite,
   type Texture,
@@ -61,7 +62,13 @@ function bakeBeltTextures(pixi: PixiApp): Texture[][] {
         .lineTo(cx + Math.cos(angle - Math.PI * 0.75) * aw,   cy + Math.sin(angle - Math.PI * 0.75) * aw)
         .fill({ color: TIER_ARROW[ti]!, alpha: 0.9 });
 
-      const tex = pixi.app.renderer.generateTexture(g);
+      // Explicit frame forces a 32×32 texture so the BELT_INSET margin is
+      // preserved. Without this, generateTexture trims to the drawn content
+      // bounds and the sprite renders with no left/top margin.
+      const tex = pixi.app.renderer.generateTexture({
+        target: g,
+        frame: new Rectangle(0, 0, TILE, TILE),
+      });
       g.destroy();
       return tex;
     }),

@@ -20,6 +20,7 @@ export interface FrameTimings {
   beltSyncMs: number;
   itemSyncMs: number;
   buildingsMs: number;
+  timeScale: number;
 }
 
 // Exponential moving average — α=0.1 gives ~30-frame smoothing.
@@ -219,6 +220,11 @@ export function createConsole(host: HTMLElement, perf: PerfSampler): DevConsole 
 
       const ms = (v: number) => v.toFixed(2).padStart(6);
 
+      const ts = timings?.timeScale ?? 1;
+      const tsLine = ts !== 1
+        ? `timescale${ts === 0 ? "  PAUSED" : String(ts).padStart(7)}\n`
+        : "";
+
       statsPanel.textContent =
         `fps      ${fps}\n` +
         `frame    ${avg}ms  max ${max}ms\n` +
@@ -232,7 +238,8 @@ export function createConsole(host: HTMLElement, perf: PerfSampler): DevConsole 
         `─────────────────────────\n` +
         `items    ${itemCount}\n` +
         `belts    ${beltCount}\n` +
-        `tick     ${tick}`;
+        `tick     ${tick}\n` +
+        tsLine;
     },
 
     destroy() {

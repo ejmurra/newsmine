@@ -12,6 +12,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::components::SLOTS_PER_BELT;
 use crate::grid::{chunk_local_to_tile, TileGrid, TileKind};
 use crate::time::SimClock;
 use crate::world::SimWorld;
@@ -84,6 +85,19 @@ pub struct HudView {
     pub reach: u64,
 }
 
+/// Velocity-preserving lerp target for an item arriving at a building.
+///
+/// Instead of lerping to the building center (which is ~20px away from belt
+/// slot 3 at 8px/slot spacing — a 2.5× speed jump), compute the virtual
+/// "next slot" position the item would have reached at its belt speed.
+/// T2/T1: 1 slot forward (8px). T3: 2 slots forward (16px).
+fn arriving_target(world: &SimWorld, building_tile: glam::IVec2, direction: crate::components::Direction) -> glam::Vec2 {
+    let in_tile = building_tile + direction.opposite().to_tile_delta();
+    let belt_tier = world.grid.get_belt(in_tile).map_or(1, |b| b.tier);
+    let slot_advance = if belt_tier == 3 { 2 } else { 1 };
+    TileGrid::slot_world_pos(in_tile, direction, SLOTS_PER_BELT - 1 + slot_advance)
+}
+
 /// Hot path — fills `items_buf` with interpolated positions and returns
 /// lightweight per-frame state. Called every render frame (up to 60 Hz).
 /// Includes building dynamic state (has_item) — few buildings, cheap to serde.
@@ -94,7 +108,7 @@ pub fn build_hot(world: &SimWorld, clock: &SimClock, items_buf: &mut Vec<f32>, g
     let buildings: Vec<BuildingView> = world.grid.iter_building_tiles()
         .map(|(tile, b)| {
             if let Some(item) = b.arriving {
-                let curr = TileGrid::tile_center(tile);
+                let curr = arriving_target(world, tile, b.arriving_from);
                 let pos = item.prev_pos.lerp(curr, alpha);
                 items_buf.push(pos.x);
                 items_buf.push(pos.y);
@@ -161,7 +175,7 @@ pub fn build(world: &SimWorld, clock: &SimClock, items_buf: &mut Vec<f32>) -> Fr
         .map(|(tile, b)| {
             // Emit arriving item (lerps from belt slot → building center).
             if let Some(item) = b.arriving {
-                let curr = TileGrid::tile_center(tile);
+                let curr = arriving_target(world, tile, b.arriving_from);
                 let pos = item.prev_pos.lerp(curr, alpha);
                 items_buf.push(pos.x);
                 items_buf.push(pos.y);

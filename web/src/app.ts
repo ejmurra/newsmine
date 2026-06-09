@@ -52,6 +52,19 @@ export async function startApp({ appHost, uiHost }: AppHosts): Promise<void> {
   const devConsole = createConsole(uiHost, perf);
   createBuildBadge(uiHost, sim.buildInfo);
 
+  let timeScale = 1;
+
+  devConsole.register("timescale", (args) => {
+    if (!args[0]) return `timescale: ${timeScale}`;
+    const v = parseFloat(args[0]);
+    if (isNaN(v) || v < 0) return "usage: timescale <number ≥ 0>  (0 = pause)";
+    timeScale = v;
+    return `timescale: ${v}`;
+  });
+
+  devConsole.register("pause",  () => { timeScale = 0; return "paused  (timescale 0)"; });
+  devConsole.register("resume", () => { timeScale = 1; return "resumed (timescale 1)"; });
+
   devConsole.register("scenario", (args) => {
     if (!args[0]) {
       const list = sim.listScenarios();
@@ -70,7 +83,7 @@ export async function startApp({ appHost, uiHost }: AppHosts): Promise<void> {
     perf.record(dt * 1000);
 
     performance.mark("sim-start");
-    sim.tick(dt);
+    sim.tick(dt * timeScale);
     performance.mark("sim-end");
     performance.measure("sim", "sim-start", "sim-end");
 
@@ -89,6 +102,7 @@ export async function startApp({ appHost, uiHost }: AppHosts): Promise<void> {
       beltSyncMs:  renderTimings.beltSyncMs,
       itemSyncMs:  renderTimings.itemSyncMs,
       buildingsMs: renderTimings.buildingsMs,
+      timeScale,
     };
 
     menu.draw(snap);
